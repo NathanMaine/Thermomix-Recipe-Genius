@@ -13,6 +13,31 @@
 
 An intelligent web application that generates and converts recipes for the Thermomix TM6 with **precision weight-based measurements**. It uses a model running **on your own machine or network** by default; Google Gemini and xAI Grok are available if you select them. All recipes emphasize the Thermomix's built-in digital scale for accurate, professional-grade cooking.
 
+<!-- current-status:start -->
+## Current status
+
+Last update applied: 2026-12-27.
+
+**Changed in this update**
+
+- A local model server is the default recipe provider.
+- Removed a personal app link.
+- Updated `.gitignore`.
+
+**Checked**
+
+- On macOS: 16 tests pass and the production build succeeds.
+- A recipe was generated in a browser with Ollama.
+
+**Known issues**
+
+- The dev server forwards model requests without checking where they come from. Run it only while you use it.
+
+**Not checked**
+
+- The static build without the dev server, LM Studio and vLLM.
+<!-- current-status:end -->
+
 ## 🤖 How the App Works
 
 ### Recipe Generation
