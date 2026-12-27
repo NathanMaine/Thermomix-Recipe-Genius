@@ -42,3 +42,16 @@ secrets.json
 test-api-key.js
 *-test.js
 test-*.js
+
+# Added by repo audit
+.env.*
+!.env.example
+!.env.*.example
+!.env.sample
+!.env.template
+Thumbs.db
+.vscode/
+*.swp
+.claude/settings.local.json
+coverage/
+.next/
