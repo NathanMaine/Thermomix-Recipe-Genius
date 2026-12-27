@@ -309,8 +309,6 @@ Made with ❤️ for Thermomix enthusiasts
 
 This contains everything you need to run your app locally.
 
-View your app in AI Studio: https://ai.studio/apps/drive/1oZ529F_sBMwWKx7A1mFAtXo9eiy7qTxX
-
 ## Run Locally
 
 **Prerequisites:**  Node.js
