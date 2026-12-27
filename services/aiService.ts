@@ -1,6 +1,6 @@
 /**
  * Multi-provider AI service for recipe generation.
- * Supports Gemini and Grok APIs for generating and converting recipes.
+ * Uses a local model server by default; Gemini and Grok are used only when selected.
  */
 
 import { GoogleGenAI, Type } from "@google/genai";
@@ -8,21 +8,37 @@ import { createXai } from '@ai-sdk/xai';
 import { generateText } from 'ai';
 import { ThermomixRecipe, AIProvider, AIProviderConfig } from '../types';
 
+// By default the dev server forwards /llm to LLM_BASE_URL (see vite.config.ts),
+// so the browser needs no CORS setup. VITE_LLM_BASE_URL makes the browser call a
+// server directly, for a static build.
+const LOCAL_BASE_URL = (process.env.VITE_LLM_BASE_URL || '/llm').replace(/\/+$/, '');
+const LOCAL_MODEL = process.env.LLM_MODEL || 'llama3.1:8b';
+const LOCAL_TIMEOUT_MS = 5 * 60 * 1000;
+
 /**
  * Configuration for supported AI providers.
  */
 export const AI_PROVIDERS: Record<AIProvider, AIProviderConfig> = {
+  local: {
+    name: 'Local AI',
+    description: 'A model server on your own machine or network',
+    apiKeyUrl: '',
+    model: LOCAL_MODEL,
+    requiresApiKey: false,
+  },
   gemini: {
     name: 'Google Gemini',
     description: 'Google\'s advanced AI model for recipe generation',
     apiKeyUrl: 'https://ai.google.dev/',
     model: 'gemini-1.5-pro',
+    requiresApiKey: true,
   },
   grok: {
     name: 'Grok (xAI)',
     description: 'xAI\'s helpful and maximally truthful AI',
     apiKeyUrl: 'https://console.x.ai/',
     model: 'grok-2-1212',
+    requiresApiKey: true,
   },
 };
 
@@ -65,13 +81,46 @@ const recipeSchema = {
   required: ["title", "description", "servings", "totalTime", "ingredients", "steps"],
 };
 
+/** The same shape as recipeSchema, as JSON Schema for OpenAI-compatible servers. */
+const recipeJsonSchema = {
+  type: 'object',
+  properties: {
+    title: { type: 'string' },
+    description: { type: 'string' },
+    servings: { type: 'string' },
+    totalTime: { type: 'string' },
+    ingredients: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { amount: { type: 'string' }, name: { type: 'string' } },
+        required: ['amount', 'name'],
+      },
+    },
+    steps: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          instruction: { type: 'string' },
+          duration: { type: 'string' },
+          speed: { type: 'string' },
+          temperature: { type: 'string' },
+        },
+        required: ['instruction'],
+      },
+    },
+  },
+  required: ['title', 'description', 'servings', 'totalTime', 'ingredients', 'steps'],
+};
+
 /**
  * Generates a new Thermomix recipe or converts an existing recipe using the specified AI provider.
  *
  * @param prompt - The user's input (recipe description for generation, or recipe text/URL for conversion)
  * @param mode - Whether to 'generate' a new recipe or 'convert' an existing one
- * @param provider - The AI provider to use ('gemini' or 'grok')
- * @param apiKey - The user's API key for the specified provider
+ * @param provider - The AI provider to use ('local', 'gemini' or 'grok')
+ * @param apiKey - The user's API key for a cloud provider; ignored for 'local'
  * @returns Promise resolving to a structured ThermomixRecipe object
  * @throws Error if API call fails or response parsing fails
  */
@@ -82,7 +131,7 @@ export const generateOrConvertRecipe = async (
   apiKey: string
 ): Promise<ThermomixRecipe> => {
   // Validate API key
-  if (!apiKey) {
+  if (AI_PROVIDERS[provider].requiresApiKey && !apiKey) {
     const providerConfig = AI_PROVIDERS[provider];
     throw new Error(`API key is required for ${providerConfig.name}. Please set your API key in settings.`);
   }
@@ -107,7 +156,9 @@ IMPORTANT: Return ONLY the JSON object, without any markdown formatting, code bl
       : `Convert this recipe to a Thermomix TM6 version using PRECISE WEIGHT MEASUREMENTS: "${prompt}". Convert all volume measurements (cups, tablespoons, etc.) to grams where possible. Use the Thermomix scale for accurate measurements. If it's a URL, analyze the recipe content first.`;
 
   try {
-    if (provider === 'gemini') {
+    if (provider === 'local') {
+      return await callLocalAPI(userPrompt, systemInstruction);
+    } else if (provider === 'gemini') {
       return await callGeminiAPI(apiKey, userPrompt, systemInstruction);
     } else if (provider === 'grok') {
       return await callGrokAPI(apiKey, userPrompt, systemInstruction);
@@ -121,6 +172,60 @@ IMPORTANT: Return ONLY the JSON object, without any markdown formatting, code bl
     }
     throw new Error("An unknown error occurred while generating the recipe.");
   }
+};
+
+/**
+ * Call an OpenAI-compatible server on the local network.
+ * A failure here is reported, never retried against a cloud provider.
+ */
+const callLocalAPI = async (
+  userPrompt: string,
+  systemInstruction: string
+): Promise<ThermomixRecipe> => {
+  let response: Response;
+  try {
+    response = await fetch(`${LOCAL_BASE_URL}/chat/completions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(LOCAL_TIMEOUT_MS),
+      body: JSON.stringify({
+        model: LOCAL_MODEL,
+        messages: [
+          { role: 'system', content: systemInstruction },
+          { role: 'user', content: userPrompt },
+        ],
+        max_tokens: 4096,
+        response_format: {
+          type: 'json_schema',
+          json_schema: { name: 'recipe', schema: recipeJsonSchema },
+        },
+      }),
+    });
+  } catch {
+    throw new Error(
+      `Cannot reach the model server at ${LOCAL_BASE_URL}. Check that it is running and that LLM_BASE_URL (or VITE_LLM_BASE_URL) is correct.`
+    );
+  }
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    const detail = body?.error?.message ?? body?.error ?? '';
+    const hint =
+      response.status === 404
+        ? ` Check that the server has the model "${LOCAL_MODEL}" (LLM_MODEL).`
+        : '';
+    throw new Error(`The model server returned ${response.status}. ${detail}${hint}`);
+  }
+
+  const data = await response.json();
+  const content: string = data?.choices?.[0]?.message?.content ?? '';
+  const recipeData = JSON.parse(content.slice(content.indexOf('{'), content.lastIndexOf('}') + 1) || 'null');
+
+  if (!recipeData?.title || !Array.isArray(recipeData.ingredients) || !Array.isArray(recipeData.steps) || recipeData.steps.length === 0) {
+    throw new Error(`Invalid recipe format received from model "${LOCAL_MODEL}". Try again or use a larger model.`);
+  }
+
+  return recipeData as ThermomixRecipe;
 };
 
 /**

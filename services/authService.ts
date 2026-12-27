@@ -3,7 +3,7 @@
  * Handles user login, registration, and profile management using localStorage.
  */
 
-import { User, UserProfile, ThermomixRecipe } from '../types';
+import { AIProvider, User, UserProfile, ThermomixRecipe } from '../types';
 
 // Storage keys
 const USERS_KEY = 'thermomix_users';
@@ -62,7 +62,7 @@ export const setCurrentUser = (user: User | null): void => {
 /**
  * Register a new user
  */
-export const registerUser = (username: string, password: string, apiKey: string, provider: 'gemini' | 'grok' = 'gemini'): User => {
+export const registerUser = (username: string, password: string, apiKey: string, provider: AIProvider = 'local'): User => {
   const users = getUsers();
 
   // Check if user already exists
@@ -73,9 +73,7 @@ export const registerUser = (username: string, password: string, apiKey: string,
   const newUser: User = {
     username,
     password: btoa(password), // Simple base64 encoding (in production, use proper hashing)
-    apiKeys: {
-      [provider]: apiKey,
-    },
+    apiKeys: apiKey ? { [provider]: apiKey } : {},
     defaultProvider: provider,
     createdAt: new Date().toISOString(),
   };
@@ -125,7 +123,7 @@ export const logoutUser = (): void => {
 /**
  * Update user's API key for a specific provider
  */
-export const updateUserApiKey = (username: string, provider: 'gemini' | 'grok', newApiKey: string): void => {
+export const updateUserApiKey = (username: string, provider: AIProvider, newApiKey: string): void => {
   const users = getUsers();
   const userIndex = users.findIndex(u => u.username === username);
 
@@ -147,14 +145,14 @@ export const updateUserApiKey = (username: string, provider: 'gemini' | 'grok', 
 /**
  * Delete user's API key for a specific provider
  */
-export const deleteUserApiKey = (username: string, provider: 'gemini' | 'grok'): void => {
+export const deleteUserApiKey = (username: string, provider: AIProvider): void => {
   updateUserApiKey(username, provider, '');
 };
 
 /**
  * Set user's default AI provider
  */
-export const setUserDefaultProvider = (username: string, provider: 'gemini' | 'grok'): void => {
+export const setUserDefaultProvider = (username: string, provider: AIProvider): void => {
   const users = getUsers();
   const userIndex = users.findIndex(u => u.username === username);
 

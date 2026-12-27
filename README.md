@@ -11,14 +11,19 @@
 [![Google Gemini](https://img.shields.io/badge/Google%20Gemini-4285F4?logo=google&logoColor=white)](https://ai.google.dev/)
 [![xAI Grok](https://img.shields.io/badge/xAI%20Grok-000000?logo=x&logoColor=white)](https://x.ai/)
 
-An intelligent web application that leverages **multiple AI providers** (Google Gemini & xAI Grok) to generate and convert recipes optimized for the Thermomix TM6 with **precision weight-based measurements**. All recipes emphasize the Thermomix's built-in digital scale for accurate, professional-grade cooking.
+An intelligent web application that generates and converts recipes for the Thermomix TM6 with **precision weight-based measurements**. It uses a model running **on your own machine or network** by default; Google Gemini and xAI Grok are available if you select them. All recipes emphasize the Thermomix's built-in digital scale for accurate, professional-grade cooking.
 
 ## 🤖 How the App Works
 
 ### Recipe Generation
-The app uses **multiple AI providers** (Google Gemini or xAI Grok) to generate recipes with a strong emphasis on **weight-based measurements** (grams/ounces) rather than volume.
+The app generates recipes with your local model, or with Google Gemini or xAI Grok if you select one, with a strong emphasis on **weight-based measurements** (grams/ounces) rather than volume.
 
 ### Supported AI Providers
+
+#### 🏠 Local AI (default)
+- **Provider**: any OpenAI-compatible server, such as Ollama, LM Studio or vLLM
+- **Model**: `llama3.1:8b` unless you set `LLM_MODEL`
+- **Note**: No API key. See [Use your own local AI](#-use-your-own-local-ai)
 
 #### 🤖 Google Gemini
 - **Provider**: Google Gemini 1.5 Pro
@@ -32,7 +37,7 @@ The app uses **multiple AI providers** (Google Gemini or xAI Grok) to generate r
 - **Note**: Includes special JSON extraction for markdown-formatted responses
 
 ### System Instructions
-Both AI providers receive identical instructions to:
+All providers receive identical instructions to:
 - Use grams as the primary unit for ALL ingredients (e.g., "200 g flour", "50 g butter")
 - Emphasize the Thermomix's built-in digital scale
 - Avoid volume measurements when possible
@@ -58,7 +63,7 @@ The app successfully creates **weight-focused recipes** that are optimized for t
 
 ## ✨ Features
 
-- **🤖 Multi-Provider AI Support**: Choose between Google Gemini and xAI Grok for recipe generation
+- **🏠 Local AI by default**: Recipes are generated on your own machine or network; Google Gemini and xAI Grok are optional
 - **🎯 Weight-Based Precision**: All recipes use grams/ounces as primary measurements
 - **⚖️ Scale-Optimized**: Instructions designed for Thermomix's built-in weighing system
 - **🔄 Recipe Generation**: Create original recipes from simple descriptions
@@ -84,7 +89,8 @@ We're planning exciting enhancements to bring Thermomix Recipe Genius even close
 ### Prerequisites
 
 - **Node.js** (version 18 or higher)
-- **AI API Key** - Choose one:
+- **A local model server**, such as [Ollama](https://ollama.com) (`ollama pull llama3.1:8b`)
+- **Optional, for cloud providers only** - an API key:
   - **Google Gemini API Key** - Get one from [Google AI Studio](https://ai.studio.google.com/)
   - **xAI Grok API Key** - Get one from [xAI Console](https://console.x.ai/)
 
@@ -108,11 +114,35 @@ We're planning exciting enhancements to bring Thermomix Recipe Genius even close
 
 4. Open [http://localhost:3000](http://localhost:3000) in your browser
 
-5. **Set up your API key**
-   - Go to Profile → Settings
-   - Choose your preferred AI provider (Gemini or Grok)
-   - Enter your API key
-   - Click "Test API" to verify it works
+5. **Create an account and generate**
+   - "Local AI" is preselected and needs no key
+   - To use a cloud provider instead, open Profile → Settings, choose it, enter its key and click "Test API"
+
+## 🏠 Use your own local AI
+
+The browser asks the app's own dev server, which forwards the request to your model server. No CORS setup is needed. To change the server or model, copy `.env.example` to `.env.local` and restart `npm run dev`:
+
+| Variable | Default | What it sets |
+|----------|---------|--------------|
+| `LLM_BASE_URL` | `http://localhost:11434/v1` | Base URL of the server, including `/v1` |
+| `LLM_MODEL` | `llama3.1:8b` | Model name, as the server lists it |
+| `LLM_API_KEY` | (none) | Only if your server asks for one. It stays on the dev server |
+
+| Server | `LLM_BASE_URL` |
+|--------|----------------|
+| Ollama | `http://localhost:11434/v1` |
+| LM Studio | `http://localhost:1234/v1` |
+| vLLM | `http://localhost:8000/v1` |
+
+The app was tested against Ollama. LM Studio and vLLM offer the same API but were not tested.
+
+**Another machine on your network:** set `LLM_BASE_URL=http://<ai-server-ip>:11434/v1`. Ollama listens only on its own machine unless you set `OLLAMA_HOST=0.0.0.0` on that server. These servers have no authentication, so use them on trusted networks only.
+
+**Who can reach your model:** the dev server listens on your network, so anyone who can open the app can generate with your model. Only chat completions are forwarded.
+
+**Static hosting (no dev server):** `npm run build` output has nothing to forward requests. Set `VITE_LLM_BASE_URL` to the server's address before building. The browser then calls it directly, so the server must allow your page's origin (on Ollama, set `OLLAMA_ORIGINS`), and it must not require a key. An HTTPS page cannot call a plain HTTP server, apart from `localhost` in some browsers. `npm run preview` does forward requests, like `npm run dev`.
+
+The app never switches to a cloud provider on its own. If the server cannot be reached, you see an error naming the address and the variable to set. Accounts created before this option keep the default provider they chose.
 
 ## 📖 Usage
 
@@ -127,7 +157,7 @@ This fork specializes in **precision weight measurements** using the Thermomix's
 ### Generating a New Recipe
 1. Click on the "Generate Recipe" tab
 2. Enter a description with weight expectations (e.g., "Chocolate cake with 200g flour and 150g sugar")
-3. Select your AI provider (Gemini or Grok)
+3. Select your AI provider (Local AI, Gemini or Grok)
 4. Click "Create Recipe"
 5. Get a weight-optimized Thermomix recipe with precise measurements
 
@@ -141,7 +171,7 @@ This fork specializes in **precision weight measurements** using the Thermomix's
 
 ### Managing API Keys
 - Go to Profile → Settings
-- Choose between Gemini and Grok providers
+- Choose between Gemini and Grok providers (Local AI needs no key)
 - Enter your API key for the selected provider
 - Use "Test API" to verify functionality
 - Switch providers anytime for comparison
@@ -179,7 +209,7 @@ thermomix-recipe-genius/
 │   ├── Profile.tsx      # User profile management
 │   └── SettingsModal.tsx # API key settings
 ├── services/            # API services
-│   ├── aiService.ts     # Multi-provider AI integration (Gemini & Grok)
+│   ├── aiService.ts     # Multi-provider AI integration (local, Gemini, Grok)
 │   ├── authService.ts   # User authentication & storage
 │   └── geminiService.ts # Legacy Gemini service
 ├── types.ts            # TypeScript type definitions
@@ -192,10 +222,12 @@ thermomix-recipe-genius/
 
 | Variable | Description | Required |
 |----------|-------------|----------|
-| `GEMINI_API_KEY` | Your Google Gemini API key | Optional* |
-| `GROK_API_KEY` | Your xAI Grok API key | Optional* |
+| `LLM_BASE_URL` | Local model server, including `/v1` | No |
+| `LLM_MODEL` | Local model name | No |
+| `LLM_API_KEY` | Key for the local server, if it needs one | No |
+| `VITE_LLM_BASE_URL` | Model server the browser calls directly (static builds) | No |
 
-*At least one API key is required. You can set up both providers and switch between them in the app.
+Cloud API keys are entered in the app (Profile → Settings), not in environment variables.
 
 ## 🔧 Configuration
 
@@ -206,10 +238,10 @@ The app uses structured output from both AI providers to ensure consistent recip
 - Step-by-step instructions with Thermomix settings
 
 ### AI Provider Selection
-- **Default Provider**: Gemini (can be changed in Profile → Settings)
+- **Default Provider**: Local AI (can be changed in Profile → Settings)
 - **Provider Switching**: Change providers anytime without restarting the app
 - **API Key Management**: Store separate keys for each provider securely in your profile
-- **Fallback Support**: If one provider fails, you can switch to the other
+- **No automatic fallback**: If one provider fails, you decide whether to switch
 
 ## 🚀 Deployment
 
@@ -223,7 +255,7 @@ The built files will be in the `dist/` directory, ready for deployment to any st
 
 ### Environment Setup for Production
 
-Ensure your production environment has the `GEMINI_API_KEY` set. For client-side applications, consider using environment variables or a backend proxy for API keys.
+For a static build, see **Static hosting** under [Use your own local AI](#-use-your-own-local-ai). Cloud keys are entered by each user in the app.
 
 ## 🤝 Contributing
 
@@ -249,17 +281,17 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ### Common Issues
 
-**"API_KEY environment variable not set"**
-- Ensure you've created `.env.local` and added your Gemini API key
-- Restart the development server after adding the key
+**"Cannot reach the model server"**
+- Check that the server is running and that `LLM_BASE_URL` in `.env.local` is correct
+- Restart the development server after changing it
 
 **Build fails**
 - Ensure Node.js version 18+
 - Run `npm install` to ensure all dependencies are installed
 
 **Recipes not generating**
-- Check your internet connection
-- Verify your Gemini API key is valid and has quota remaining
+- Local AI: check the model is installed on the server (`ollama list`)
+- Cloud providers: verify your API key is valid and has quota remaining
 
 ## 🙏 Acknowledgments
 
@@ -286,6 +318,6 @@ View your app in AI Studio: https://ai.studio/apps/drive/1oZ529F_sBMwWKx7A1mFAtX
 
 1. Install dependencies:
    `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
+2. Start a local model server (see [Use your own local AI](#-use-your-own-local-ai)), or add a cloud key in the app
 3. Run the app:
    `npm run dev`

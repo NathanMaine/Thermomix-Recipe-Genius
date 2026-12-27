@@ -15,7 +15,7 @@ const App: React.FC = () => {
   const [appState, setAppState] = useState<AppState>('login');
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [activeTab, setActiveTab] = useState<ActiveTab>('generate');
-  const [selectedProvider, setSelectedProvider] = useState<AIProvider>('gemini');
+  const [selectedProvider, setSelectedProvider] = useState<AIProvider>('local');
   const [generateInput, setGenerateInput] = useState('');
   const [convertInput, setConvertInput] = useState('');
   const [recipe, setRecipe] = useState<ThermomixRecipe | null>(null);
@@ -34,6 +34,7 @@ const App: React.FC = () => {
 
   const handleLogin = (user: User) => {
     setCurrentUser(user);
+    setSelectedProvider(user.defaultProvider);
     setAppState('main');
   };
 
@@ -56,9 +57,12 @@ const App: React.FC = () => {
     }
   };
 
+  const needsKey =
+    AI_PROVIDERS[selectedProvider].requiresApiKey && !currentUser?.apiKeys[selectedProvider];
+
   const handleSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentUser?.apiKeys[selectedProvider]) {
+    if (needsKey) {
       setError(`Please set your ${AI_PROVIDERS[selectedProvider].name} API key in settings first.`);
       return;
     }
@@ -75,14 +79,14 @@ const App: React.FC = () => {
     }
 
     try {
-      const result = await generateOrConvertRecipe(input, activeTab, selectedProvider, currentUser.apiKeys[selectedProvider]!);
+      const result = await generateOrConvertRecipe(input, activeTab, selectedProvider, currentUser?.apiKeys[selectedProvider] ?? '');
       setRecipe(result);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An unexpected error occurred.');
     } finally {
       setIsLoading(false);
     }
-  }, [activeTab, generateInput, convertInput, currentUser, selectedProvider]);
+  }, [activeTab, generateInput, convertInput, currentUser, selectedProvider, needsKey]);
 
   const handleSaveRecipe = useCallback(() => {
     if (recipe && currentUser) {
@@ -203,7 +207,7 @@ const App: React.FC = () => {
                 </button>
               ))}
             </div>
-            {!currentUser?.apiKeys[selectedProvider] && (
+            {needsKey && (
               <p className="text-red-600 text-xs mt-2">
                 No API key set for {AI_PROVIDERS[selectedProvider].name}
               </p>
@@ -252,13 +256,13 @@ const App: React.FC = () => {
 
               <button
                 type="submit"
-                disabled={isLoading || !currentUser?.apiKeys[selectedProvider]}
+                disabled={isLoading || needsKey}
                 className="mt-6 w-full bg-green-600 text-white font-bold py-4 px-6 rounded-lg hover:bg-green-700 transition-transform transform hover:scale-105 disabled:bg-gray-400 disabled:cursor-not-allowed flex items-center justify-center gap-3 shadow-md disabled:transform-none"
               >
                 {isLoading ? 'Generating...' : `Create Recipe with ${AI_PROVIDERS[selectedProvider].name}`}
               </button>
 
-              {!currentUser?.apiKeys[selectedProvider] && (
+              {needsKey && (
                 <p className="text-red-600 text-sm mt-2 text-center">
                   Please set your {AI_PROVIDERS[selectedProvider].name} API key in Profile → Settings
                 </p>

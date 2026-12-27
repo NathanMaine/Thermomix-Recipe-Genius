@@ -55,12 +55,9 @@ export interface User {
   /** Encrypted password (in a real app, this would be properly hashed) */
   password: string;
   /** API keys for different AI providers */
-  apiKeys: {
-    gemini?: string;
-    grok?: string;
-  };
+  apiKeys: Partial<Record<AIProvider, string>>;
   /** Default AI provider to use */
-  defaultProvider: 'gemini' | 'grok';
+  defaultProvider: AIProvider;
   /** Timestamp of when the user was created */
   createdAt: string;
 }
@@ -85,7 +82,7 @@ export interface UserProfile {
 /**
  * Supported AI providers for recipe generation.
  */
-export type AIProvider = 'gemini' | 'grok';
+export type AIProvider = 'local' | 'gemini' | 'grok';
 
 /**
  * Configuration for AI providers.
@@ -99,4 +96,6 @@ export interface AIProviderConfig {
   apiKeyUrl: string;
   /** Model name to use */
   model: string;
+  /** False for a local model server, which needs no key in the browser */
+  requiresApiKey: boolean;
 }

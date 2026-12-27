@@ -18,7 +18,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLogin, onClose }) => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [apiKey, setApiKey] = useState('');
-  const [selectedProvider, setSelectedProvider] = useState<AIProvider>('gemini');
+  const [selectedProvider, setSelectedProvider] = useState<AIProvider>('local');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -39,10 +39,11 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLogin, onClose }) => {
         if (password !== confirmPassword) {
           throw new Error('Passwords do not match');
         }
-        if (!apiKey.trim()) {
+        const needsKey = AI_PROVIDERS[selectedProvider].requiresApiKey;
+        if (needsKey && !apiKey.trim()) {
           throw new Error('API key is required');
         }
-        const user = registerUser(username, password, apiKey, selectedProvider);
+        const user = registerUser(username, password, needsKey ? apiKey : '', selectedProvider);
         onLogin(user);
         onClose();
       }
@@ -136,31 +137,33 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLogin, onClose }) => {
                 </div>
               </div>
 
-              <div>
-                <label htmlFor="apiKey" className="block text-sm font-medium text-gray-700 mb-1">
-                  {AI_PROVIDERS[selectedProvider].name} API Key
-                </label>
-                <input
-                  type="password"
-                  id="apiKey"
-                  value={apiKey}
-                  onChange={(e) => setApiKey(e.target.value)}
-                  placeholder={`Enter your ${AI_PROVIDERS[selectedProvider].name} API key`}
-                  className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
-                  required
-                />
-                <p className="text-xs text-gray-500 mt-1">
-                  Get your API key from{' '}
-                  <a
-                    href={AI_PROVIDERS[selectedProvider].apiKeyUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-green-600 hover:underline"
-                  >
-                    {AI_PROVIDERS[selectedProvider].name} Console
-                  </a>
-                </p>
-              </div>
+              {AI_PROVIDERS[selectedProvider].requiresApiKey && (
+                <div>
+                  <label htmlFor="apiKey" className="block text-sm font-medium text-gray-700 mb-1">
+                    {AI_PROVIDERS[selectedProvider].name} API Key
+                  </label>
+                  <input
+                    type="password"
+                    id="apiKey"
+                    value={apiKey}
+                    onChange={(e) => setApiKey(e.target.value)}
+                    placeholder={`Enter your ${AI_PROVIDERS[selectedProvider].name} API key`}
+                    className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
+                    required
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    Get your API key from{' '}
+                    <a
+                      href={AI_PROVIDERS[selectedProvider].apiKeyUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-green-600 hover:underline"
+                    >
+                      {AI_PROVIDERS[selectedProvider].name} Console
+                    </a>
+                  </p>
+                </div>
+              )}
             </>
           )}
 

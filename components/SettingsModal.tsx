@@ -142,7 +142,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ username, onClose, onApiK
               Select a provider to add or update its API key.
             </p>
             <div className="grid grid-cols-2 gap-3 mb-4">
-              {(Object.keys(AI_PROVIDERS) as AIProvider[]).map((provider) => (
+              {(Object.keys(AI_PROVIDERS) as AIProvider[]).filter((provider) => AI_PROVIDERS[provider].requiresApiKey).map((provider) => (
                 <button
                   key={provider}
                   onClick={() => {
